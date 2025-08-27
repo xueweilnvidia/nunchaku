@@ -568,8 +568,12 @@ class NunchakuFluxTransformer2dModel(FluxTransformer2DModel, NunchakuModelLoader
             for k, v in model_state_dict.items():
                 if k.startswith(("transformer_blocks.", "single_transformer_blocks.")):
                     quantized_part_sd[k] = v
+                    # print("quantized_part_sd: " + k)
+                    # print(v.shape)
                 else:
                     unquantized_part_sd[k] = v
+                    # print("unquantized_part_sd: " + k)
+                    # print(v.shape)
             precision = get_precision(device=device)
             quantization_config = json.loads(metadata["quantization_config"])
             check_hardware_compatibility(quantization_config, device)

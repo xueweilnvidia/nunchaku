@@ -283,6 +283,7 @@ GEMM_W4A4::forward_quant(QuantizedActivation qact, FuseOptions fuse, GEMM_W4A4 *
         auto shape = TensorShape(qact.actShape.dataExtent);
         shape[-1]  = out_features;
         out        = Tensor::allocate(shape, dtype, device);
+        std::cout << "no fuse or silu" << std::endl;
     } else {
         qout.act = Tensor::allocate({M, out_features_pad / 2}, Tensor::INT8, device);
         if (use_fp4) {
@@ -296,6 +297,7 @@ GEMM_W4A4::forward_quant(QuantizedActivation qact, FuseOptions fuse, GEMM_W4A4 *
 
         next_lora   = nextGEMM->lora_down;
         next_smooth = nextGEMM->smooth;
+        std::cout << "fuse nextGEMM" << std::endl;
     }
 
 #if !NO_LORA_FUSION
@@ -314,6 +316,24 @@ GEMM_W4A4::forward_quant(QuantizedActivation qact, FuseOptions fuse, GEMM_W4A4 *
         debug("gemm.nolora.lora_act_out", qout.lora_act);
     }
 #endif
+
+    std::cout << "qact.act.shape: " << qact.act.shape.str() << qact.act.scalar_type() << std::endl;
+    std::cout << "qweight.shape: " << qweight.shape.str() << qweight.scalar_type() << std::endl;
+    std::cout << "out.shape: " << out.shape.str() << out.scalar_type() << std::endl;
+    std::cout << "qout.act.shape: " << qout.act.shape.str() << qout.act.scalar_type() << std::endl;
+    std::cout << "qact.ascales.shape: " << qact.ascales.shape.str() << qact.ascales.scalar_type() << std::endl;
+    std::cout << "wscales.shape: " << wscales.shape.str() << wscales.scalar_type() << std::endl;
+    std::cout << "qout.ascales.shape: " << qout.ascales.shape.str() << qout.ascales.scalar_type() << std::endl;
+
+    std::cout << "qact.lora_act.shape: " << qact.lora_act.shape.str() << qact.lora_act.scalar_type() << std::endl;
+    std::cout << "this->lora_up.shape: " << this->lora_up.shape.str() << this->lora_up.scalar_type() << std::endl;
+    std::cout << "next_lora.shape: " << next_lora.shape.str() << next_lora.scalar_type() << std::endl;
+    std::cout << "qout.lora_act.shape: " << qout.lora_act.shape.str() << qout.lora_act.scalar_type() << std::endl;
+    std::cout << "this->bias.shape: " << this->bias.shape.str() << this->bias.scalar_type() << std::endl;
+    std::cout << "next_smooth.shape: " << next_smooth.shape.str() << next_smooth.scalar_type() << std::endl;
+    std::cout << "qact.is_unsigned: " << qact.is_unsigned << std::endl;
+    std::cout << "this->lora_scales.shape: " << this->lora_scales.size() << std::endl;
+    std::cout << "wcscales.shape: " << wcscales.shape.str() << wcscales.scalar_type() << std::endl;
 
     kernels::gemm_w4a4(qact.act,
                        qweight,
@@ -445,6 +465,9 @@ GEMM_W4A4::QuantizedActivation GEMM_W4A4::quantize(Tensor x, bool fuse_glu) {
     const int actualM = x.numel() / x.shape[-1];
     const int M       = ceilDiv(actualM, 256) * 256;
 
+    // std::cout << "quantize.x.shape: " << x.shape.str() << std::endl;
+    // std::cout << "M: " << M << std::endl;
+
     // auto shape = TensorShape(x.shape.dataExtent);
     // shape[-1] = in_features / 2;
 
@@ -458,6 +481,15 @@ GEMM_W4A4::QuantizedActivation GEMM_W4A4::quantize(Tensor x, bool fuse_glu) {
     qact.lora_act    = Tensor::allocate({M, lora_rank}, Tensor::FP32, device);
     qact.is_unsigned = false;
     qact.actShape    = x.shape.dataExtent;
+
+    // std::cout << "qact.act.shape: " << qact.act.shape.str() << std::endl;
+    // std::cout << "qact.ascales.shape: " << qact.ascales.shape.str() << std::endl;
+    // std::cout << "qact.lora_act.shape: " << qact.lora_act.shape.str() << std::endl;
+    // std::cout << "qact.actShape: " << qact.actShape.str() << std::endl;
+
+    // std::cout << "lora_down.shape: " << this->lora_down.shape.str() << std::endl;
+    // std::cout << "lora_up.shape: " << this->lora_up.shape.str() << std::endl;
+    // std::cout << "smooth.shape: " << this->smooth.shape.str() << std::endl;
 
 #if !NO_LORA_FUSION
     debug("quantize.x", x);
